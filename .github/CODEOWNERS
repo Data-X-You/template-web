@@ -1,0 +1,7 @@
+# Global owners — review all changes
+* @Data-X-You/developers
+
+# Infrastructure changes require admin review
+.github/ @Data-X-You/admins
+next.config.ts @Data-X-You/admins
+package.json @Data-X-You/admins
