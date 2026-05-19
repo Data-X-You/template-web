@@ -1,0 +1,78 @@
+name: Auto-fill PR
+
+on:
+  pull_request:
+    types: [opened]
+
+permissions:
+  pull-requests: write
+
+jobs:
+  fill:
+    name: Auto-fill PR body
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request
+            if ((pr.body ?? "").trim()) return
+
+            const branch = pr.head.ref
+
+            const isFeat    = /^feat(ure)?\//.test(branch)
+            const isFix     = /^fix(\/|bug)/.test(branch)
+            const isBreaking= /^breaking\//.test(branch)
+            const isRefactor= /^refactor\//.test(branch)
+            const isChore   = /^(chore|docs|test|ci)\//.test(branch)
+
+            const changeType = [
+              `- [${isFix     ? "x" : " "}] Bug fix`,
+              `- [${isFeat    ? "x" : " "}] New feature`,
+              `- [${isBreaking? "x" : " "}] Breaking change`,
+              `- [${isRefactor? "x" : " "}] Refactor`,
+              `- [${isChore   ? "x" : " "}] Documentation / chore`,
+            ].join("\n")
+
+            const { data: files } = await github.rest.pulls.listFiles({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              pull_number: pr.number,
+              per_page: 100,
+            })
+            const paths = files.map(f => f.filename)
+            const hit = (prefix) => paths.some(p => p.startsWith(prefix))
+
+            const affected = [
+              ["src/app (pages / routing)",  hit("src/app/")],
+              ["src/server (tRPC / API)",    hit("src/server/")],
+              ["src/lib/supabase",           hit("src/lib/supabase")],
+              [".github / CI / infra",       hit(".github/")],
+            ].map(([name, checked]) => `- [${checked ? "x" : " "}] ${name}`).join("\n")
+
+            const issueMatch = branch.match(/(?:^|[\/_-])(\d{2,})/)?.[1]
+            const closes = issueMatch ? `Closes #${issueMatch}` : `<!-- Closes #123 -->`
+
+            const body = [
+              "## Summary", "",
+              "<!-- What does this PR change and why? -->", "",
+              "## Type of change", "", changeType, "",
+              "## Affected areas", "", affected, "",
+              "## Checklist", "",
+              "- [ ] `pnpm lint` passes",
+              "- [ ] `pnpm typecheck` passes",
+              "- [ ] `pnpm test` passes (or tests added)",
+              "- [ ] No secrets committed",
+              "- [ ] RLS policies updated (if adding/modifying tables)",
+              "- [ ] UI changes tested in browser",
+              "",
+              "## Screenshots", "", "<!-- For UI changes, add before/after screenshots -->", "",
+              "## Related issues", "", closes,
+            ].join("\n")
+
+            await github.rest.pulls.update({
+              owner: context.repo.owner,
+              repo:  context.repo.repo,
+              pull_number: pr.number,
+              body,
+            })
