@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+# docs/ is the hand-written project contract; formatting churn hides real edits.
+docs/
+supabase/migrations/
+supabase/.temp/
+src/lib/supabase/database.types.ts
+next-env.d.ts
+.next/
+coverage/
