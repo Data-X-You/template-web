@@ -6,30 +6,27 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-// Folders that hold user-facing source. Add more as the project grows.
+// Folders and files that hold user-facing text. Add more as the project grows.
 const ROOTS = ['src'];
-const SKIP = /(^|\/)(node_modules|\.next|dist|coverage)(\/|$)|\.test\.[jt]sx?$/;
+const SKIP = /(^|\/)(node_modules|\.next|\.expo|dist|coverage)(\/|$)|\.test\.[jt]sx?$/;
 const EXTS = /\.(tsx?|jsx?|mdx?|json|css|html)$/;
 const EM_DASH = '\u2014';
 const COMMENT_ONLY = /^\s*(\/\/|\/\*|\*|<!--|\{\s*\/\*)/;
 
 const violations = [];
 
-function walk(dir) {
-  for (const name of readdirSync(dir)) {
-    const path = join(dir, name);
-    if (SKIP.test(path)) continue;
-    if (statSync(path).isDirectory()) {
-      walk(path);
-    } else if (EXTS.test(name)) {
-      readFileSync(path, 'utf8')
-        .split('\n')
-        .forEach((line, i) => {
-          if (line.includes(EM_DASH) && !COMMENT_ONLY.test(line)) {
-            violations.push(`${path}:${i + 1}  ${line.trim().slice(0, 100)}`);
-          }
-        });
-    }
+function walk(path) {
+  if (SKIP.test(path)) return;
+  if (statSync(path).isDirectory()) {
+    readdirSync(path).forEach((name) => walk(join(path, name)));
+  } else if (EXTS.test(path)) {
+    readFileSync(path, 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        if (line.includes(EM_DASH) && !COMMENT_ONLY.test(line)) {
+          violations.push(`${path}:${i + 1}  ${line.trim().slice(0, 100)}`);
+        }
+      });
   }
 }
 
