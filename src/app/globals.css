@@ -1,14 +1,36 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
+/*
+ * Design tokens. Replace these with the project's brand, and use them through
+ * Tailwind (text-ink, bg-ivory, border-sage) rather than hard-coded colors.
+ *
+ * Fonts: self-host them in src/fonts and load with next/font/local, so the
+ * build needs no font service.
+ */
 @theme {
   --color-sage: #6a9756;
   --color-gold: #e2a101;
   --color-blush: #c9847a;
   --color-ivory: #f9f6f0;
   --color-ink: #2c2c2c;
+
+  --font-sans:
+    ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 }
 
-body {
-  background-color: var(--color-ivory);
-  color: var(--color-ink);
+@layer base {
+  body {
+    @apply bg-ivory text-ink font-sans antialiased;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

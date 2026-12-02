@@ -1,0 +1,23 @@
+# LF everywhere, on every platform. Prevents CRLF churn from Windows checkouts.
+* text=auto eol=lf
+
+# Windows-only scripts stay CRLF
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+
+# Binaries: no line-ending or diff munging
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.avif  binary
+*.ico   binary
+*.pdf   binary
+*.woff  binary
+*.woff2 binary
+*.ttf   binary
+*.otf   binary
+*.mp4   binary
+*.mov   binary
+*.zip   binary

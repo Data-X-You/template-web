@@ -1,0 +1,16 @@
+# Supabase CLI settings for local development (`supabase start`).
+# Anything not set here uses the CLI default. Full reference:
+# https://supabase.com/docs/guides/local-development/cli/config
+project_id = "my-app"
+
+[db]
+# Must match the hosted project. Check with: SHOW server_version;
+major_version = 17
+
+[auth]
+site_url = "http://localhost:3000"
+
+[auth.email]
+enable_confirmations = true
+# Sign-in codes, not magic links.
+otp_length = 6

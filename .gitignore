@@ -1,34 +1,28 @@
-# Dependencies
+# dependencies
 node_modules/
 .pnpm-store/
 
-# Next.js
+# next.js
 .next/
 out/
-dist/
+next-env.d.ts
 
-# Environment
+# env: only the example is committed
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
 
-# Turbopack
-.turbo/
-
-# Vercel
+# vercel
 .vercel/
 
-# OS
+# supabase CLI local state
+supabase/.temp/
+supabase/.branches/
+
+# misc
 .DS_Store
 *.pem
-
-# Debug
+*.tsbuildinfo
 npm-debug.log*
 pnpm-debug.log*
-
-# Tests
 coverage/
-
-# TypeScript
-*.tsbuildinfo
-next-env.d.ts
