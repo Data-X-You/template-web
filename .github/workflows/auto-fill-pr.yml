@@ -1,78 +1,72 @@
 name: Auto-fill PR
 
+# Fills an empty pull request description from .github/pull_request_template.md
+# (for PRs opened from the CLI or an API). Ticks the type of change from the
+# branch prefix (feature/, fix/, refactor/, chore/ ...), ticks each "Affected
+# areas" line whose `paths` were changed, and links the issue when the branch
+# is named like feature/123-short-name.
+
 on:
   pull_request:
     types: [opened]
 
 permissions:
+  contents: read
   pull-requests: write
 
 jobs:
   fill:
-    name: Auto-fill PR body
+    name: Fill PR description
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@v7
         with:
           script: |
             const pr = context.payload.pull_request
-            if ((pr.body ?? "").trim()) return
+            if ((pr.body ?? '').trim()) return // the author already wrote one
+
+            const { owner, repo } = context.repo
+            const { data: file } = await github.rest.repos.getContent({
+              owner,
+              repo,
+              path: '.github/pull_request_template.md',
+              ref: pr.base.ref,
+            })
+            const template = Buffer.from(file.content, 'base64').toString('utf8')
 
             const branch = pr.head.ref
-
-            const isFeat    = /^feat(ure)?\//.test(branch)
-            const isFix     = /^fix(\/|bug)/.test(branch)
-            const isBreaking= /^breaking\//.test(branch)
-            const isRefactor= /^refactor\//.test(branch)
-            const isChore   = /^(chore|docs|test|ci)\//.test(branch)
-
             const changeType = [
-              `- [${isFix     ? "x" : " "}] Bug fix`,
-              `- [${isFeat    ? "x" : " "}] New feature`,
-              `- [${isBreaking? "x" : " "}] Breaking change`,
-              `- [${isRefactor? "x" : " "}] Refactor`,
-              `- [${isChore   ? "x" : " "}] Documentation / chore`,
-            ].join("\n")
+              [/^(feat|feature)\//, 'New feature'],
+              [/^(fix|bugfix|hotfix)\//, 'Bug fix'],
+              [/^breaking\//, 'Breaking change'],
+              [/^refactor\//, 'Refactor'],
+              [/^(chore|docs|test|ci|build)\//, 'Documentation / chore'],
+            ].find(([pattern]) => pattern.test(branch))?.[1]
 
-            const { data: files } = await github.rest.pulls.listFiles({
-              owner: context.repo.owner,
-              repo:  context.repo.repo,
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
               pull_number: pr.number,
               per_page: 100,
             })
-            const paths = files.map(f => f.filename)
-            const hit = (prefix) => paths.some(p => p.startsWith(prefix))
+            const changed = files.map((f) => f.filename)
+            const touches = (path) => changed.some((p) => p === path || p.startsWith(`${path}/`))
 
-            const affected = [
-              ["src/app (pages / routing)",  hit("src/app/")],
-              ["src/server (tRPC / API)",    hit("src/server/")],
-              ["src/lib/supabase",           hit("src/lib/supabase")],
-              [".github / CI / infra",       hit(".github/")],
-            ].map(([name, checked]) => `- [${checked ? "x" : " "}] ${name}`).join("\n")
-
-            const issueMatch = branch.match(/(?:^|[\/_-])(\d{2,})/)?.[1]
-            const closes = issueMatch ? `Closes #${issueMatch}` : `<!-- Closes #123 -->`
-
-            const body = [
-              "## Summary", "",
-              "<!-- What does this PR change and why? -->", "",
-              "## Type of change", "", changeType, "",
-              "## Affected areas", "", affected, "",
-              "## Checklist", "",
-              "- [ ] `pnpm lint` passes",
-              "- [ ] `pnpm typecheck` passes",
-              "- [ ] `pnpm test` passes (or tests added)",
-              "- [ ] No secrets committed",
-              "- [ ] RLS policies updated (if adding/modifying tables)",
-              "- [ ] UI changes tested in browser",
-              "",
-              "## Screenshots", "", "<!-- For UI changes, add before/after screenshots -->", "",
-              "## Related issues", "", closes,
-            ].join("\n")
-
-            await github.rest.pulls.update({
-              owner: context.repo.owner,
-              repo:  context.repo.repo,
-              pull_number: pr.number,
-              body,
+            let section = ''
+            const lines = template.split('\n').map((line) => {
+              if (line.startsWith('## ')) section = line.slice(3).trim().toLowerCase()
+              if (!line.startsWith('- [ ] ')) return line
+              const label = line.slice(6)
+              if (section === 'type of change' && label === changeType) return `- [x] ${label}`
+              if (section === 'affected areas') {
+                const paths = [...label.matchAll(/`([^`]+)`/g)].map((m) => m[1].replace(/\/$/, ''))
+                if (paths.some(touches)) return `- [x] ${label}`
+              }
+              return line
             })
+
+            const issue = branch.match(/^[a-z]+\/(\d+)[-_]/)?.[1]
+            let body = lines.join('\n')
+            if (issue) body = body.replace('<!-- Closes #123 -->', `Closes #${issue}`)
+
+            await github.rest.pulls.update({ owner, repo, pull_number: pr.number, body })

@@ -2,38 +2,68 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
-    branches: [main, master]
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
-  ci:
-    name: Lint · Type Check · Test
+  quality:
+    name: Format, lint, typecheck, test, build
+    runs-on: ubuntu-latest
+    env:
+      # Build-time value for CI only. Real values live in Vercel.
+      NEXT_PUBLIC_SITE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Format
+        run: pnpm format:check
+      - name: Lint (zero warnings)
+        run: pnpm lint
+      - name: Typecheck
+        run: pnpm typecheck
+      - name: Unit tests
+        run: pnpm test
+      - name: Copy rules (no em dashes)
+        run: pnpm check:copy
+      - name: Build
+        run: pnpm build
+
+  db:
+    name: Migrations and access rules
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v5
+      - uses: supabase/setup-cli@v1
         with:
-          version: 10
+          # Pinned on purpose. Bump deliberately, after running `supabase start`
+          # and `node scripts/test-db.mjs` locally on the new version.
+          version: 2.114.0
+      - name: Apply every migration to a fresh database
+        run: supabase start -x studio,imgproxy
+      - name: Access-rule tests (supabase/tests)
+        run: node scripts/test-db.mjs
 
-      - uses: actions/setup-node@v4
+  commits:
+    name: Commit messages
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
         with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Lint
-        run: pnpm lint
-
-      - name: Type check
-        run: pnpm typecheck
-
-      - name: Test
-        run: pnpm test --if-present
+          fetch-depth: 0
+      - name: No AI attribution
+        run: >
+          git log --format=%B "origin/${{ github.base_ref }}..${{ github.event.pull_request.head.sha }}"
+          | node scripts/check-commit-msg.mjs --stdin

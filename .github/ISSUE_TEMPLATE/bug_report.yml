@@ -1,7 +1,7 @@
 name: Bug Report
 description: File a bug report
-title: "[Bug]: "
-labels: ["bug", "triage"]
+title: '[Bug]: '
+labels: ['bug', 'triage']
 body:
   - type: markdown
     attributes:
@@ -50,4 +50,4 @@ body:
     id: environment
     attributes:
       label: Environment
-      placeholder: "Browser: Chrome 124\nOS: macOS 14\nNode: 22.x"
+      placeholder: "Browser: Safari on iPhone 16\nPage: /contact"

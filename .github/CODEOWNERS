@@ -1,7 +1,9 @@
-# Global owners — review all changes
+# Everyone reviews everything
 * @Data-X-You/developers
 
-# Infrastructure changes require admin review
+# Infrastructure, config and the database need admin review
 .github/ @Data-X-You/admins
-next.config.ts @Data-X-You/admins
 package.json @Data-X-You/admins
+pnpm-workspace.yaml @Data-X-You/admins
+next.config.ts @Data-X-You/admins
+supabase/ @Data-X-You/admins
